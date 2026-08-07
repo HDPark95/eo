@@ -133,6 +133,9 @@ final class Probing implements Step {
      * whole directory is pulled before it is parsed and bare sibling
      * references resolve correctly (see
      * <a href="https://github.com/objectionary/eo/issues/6175">#6175</a>).
+     * A top-level object has no dot, so it belongs to the empty root
+     * package, whose direct children are the dotless names (see
+     * <a href="https://github.com/objectionary/eo/issues/6370">#6370</a>).
      * @param object The fully qualified name of the probed object
      * @param src The XMIR file where the object was discovered
      * @param completed Packages already completed, guards against re-listing
@@ -144,12 +147,15 @@ final class Probing implements Step {
         final Set<String> completed
     ) throws IOException {
         final int split = object.lastIndexOf('.');
+        final String pkg;
         if (split > 0) {
-            final String pkg = object.substring(0, split);
-            if (completed.add(pkg)) {
-                for (final String sibling : this.objectionary.children(pkg)) {
-                    this.tojos.add(sibling).withDiscoveredAt(src);
-                }
+            pkg = object.substring(0, split);
+        } else {
+            pkg = "";
+        }
+        if (completed.add(pkg)) {
+            for (final String sibling : this.objectionary.children(pkg)) {
+                this.tojos.add(sibling).withDiscoveredAt(src);
             }
         }
     }
