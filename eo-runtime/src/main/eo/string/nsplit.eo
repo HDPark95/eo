@@ -1,7 +1,8 @@
 # Returns a `tuple` of `strings`: `text` is split by `delimiter` with a maximum of `limit` parts.
 # The last element contains the remainder of the string after splitting.
-# If `limit` is not a finite integer of at least 1 (fractional, nan, infinite,
-# zero or negative), the `cant-split` fallback is returned, or the bottom object when unbound.
+# If `delimiter` is empty, or `limit` is not a finite integer of at least 1 (fractional,
+# nan, infinite, zero or negative), the `cant-split` fallback is returned, or the bottom
+# object when unbound.
 
 +architect yegor256@gmail.com
 +home https://github.com/objectionary/eo
@@ -12,73 +13,82 @@
 
 [text delimiter limit cant-split] > nsplit
   if. > @
-    or.
-      1.gt limit
-      limit.is-integer.not
+    eq.
+      delimiter.size >> size!
+      0
     cant-split
-      "Invalid limit %d for nsplit, must be at least 1".printf
-        * limit
+      "The delimiter must not be empty"
     if.
-      text.size.eq 0
-      *
+      or.
+        1.gt limit
+        limit.is-integer.not
+      cant-split
+        "Invalid limit %d for nsplit, must be at least 1".printf
+          * limit
       if.
-        1.eq limit
-        * text
-        [accum start current count] >> rec-nsplit
-          if. > @
-            text.size.eq current
-            appended
-            if.
-              or.
-                size.eq 0
-                gt.
-                  current.plus size
-                  text.size
-              rec-nsplit
-                accum
-                start
-                as-number.
-                  current.plus 1
-                count
+        text.size.eq 0
+        *
+        if.
+          1.eq limit
+          * text
+          [accum start current count] >> rec-nsplit
+            if. > @
+              text.size.eq current
+              appended
               if.
-                and.
-                  delimiter.eq
-                    bts.slice current size
-                  lt.
-                    number count
-                    minus. (number limit) 1
-                rec-nsplit
-                  appended
-                  as-number.
-                    current.plus size
-                  as-number.
-                    current.plus size
-                  as-number.
-                    count.plus 1
+                or.
+                  size.eq 0
+                  gt. (current.plus size) text.size
                 rec-nsplit
                   accum
                   start
                   as-number.
                     current.plus 1
                   count
-          accum.with > appended
-            string
-              bts.slice
-                start
-                current.minus start
-        |
-          *
-          0
-          0
-          0
+                if.
+                  and.
+                    delimiter.eq
+                      bts.slice current size
+                    lt.
+                      number count
+                      minus. (number limit) 1
+                  rec-nsplit
+                    appended
+                    as-number. (current.plus size)
+                    as-number. (current.plus size)
+                    as-number. (count.plus 1)
+                  rec-nsplit accum start (current.plus 1).as-number count
+            accum.with > appended
+              string
+                bts.slice
+                  start
+                  current.minus start
+          |
+            *
+            0
+            0
+            0
   text.as-bytes >> bts!
-  delimiter.size >> size!
 
   eq. ++> can-recover-from-a-fractional-limit
     "recovered"
     "a-b-c".nsplit
       "-"
       1.5
+      "recovered" > [message]
+
+  eq. ++> can-recover-from-an-empty-delimiter-with-a-limit-of-one
+    "recovered"
+    "abc".nsplit
+      ""
+      1
+      "recovered" > [message]
+
+  eq. ++> can-recover-from-an-empty-delimiter-with-a-limit-of-three
+    "recovered"
+    "abc".nsplit
+      ""
+      3
       "recovered" > [message]
 
   eq. ++> can-recover-from-an-infinite-limit-when-splitting
